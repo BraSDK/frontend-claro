@@ -2,10 +2,13 @@
 import { RevoGrid } from '@revolist/react-datagrid';
 import { Template, type ColumnDataSchemaModel } from '@revolist/react-datagrid';
 import type { ColumnRegular, ColumnTemplateProp } from '@revolist/react-datagrid';
-import { Edit2, ImageIcon, Images, Inbox, Trash2, FileText } from 'lucide-react';
+import { Edit2, ImageIcon, Images, Inbox, Trash2, FileText, Pencil} from 'lucide-react';
 import { EstadoMapeado, MAPEO_ESTADOS } from '../ui/StatusBadge';
 import { useAuth } from '../../hooks/useAuth';
 import { MAX_TRABAJO_REALIZADO, type EdicionRapidaRequest, type EstadoClaro, type OrdenTrabajo } from '../../types/Ordenes';
+
+import { renderToStaticMarkup } from 'react-dom/server';
+
 
 interface Props {
     ordenes: OrdenTrabajo[];
@@ -19,8 +22,12 @@ interface Props {
 const opcionesEstado = Object.entries(MAPEO_ESTADOS.campo).map(([valor, info]) => ({ valor, etiqueta: info.label }));
 // ===== 1. Constantes de la grilla =====
 const ALTO_FILA = 37;      // --fc-row-h
-const FILAS_MINIMAS = 10; 
-const BASE = 'inline-flex h-5 items-center whitespace-nowrap rounded-badge px-2 text-[13px] font-bold leading-5 text-white';
+const FILAS_MINIMAS = 10;
+// ===== 2. Contantes icono react - usaremos una funcion de react que convierte componentes react a statico
+const ICONO_EDITAR = renderToStaticMarkup(<Pencil size={17} strokeWidth={1.75}/>);
+const ICONO_ELIMINAR =  renderToStaticMarkup(<Trash2 size={17} strokeWidth={1.75}/>);
+const ICONO_IMAGEN =  renderToStaticMarkup(<ImageIcon size={16} strokeWidth={1.7}/>)
+const BASE = 'inline-flex h-5 items-center whitespace-nowrap rounded-badge px-2 text-[13px]  leading-5 text-white';
 const COLOR_ESTADO : Record<string,string>= {
     'Completado':"bg-success",
     'En progreso':"bg-warning",
@@ -45,11 +52,15 @@ const celdaArchivo = ({ model, onVer }:ColumnDataSchemaModel & { onVer?: (o: Ord
             className="inline-flex items-center gap-1.5 text-gray-600 hover:text-red-600 disabled:opacity-40"
             title="Ver imágenes"
         >
-            <ImageIcon size={16} />
+            
             <span>{orden.cantArchivos}</span>
         </button>
     );  
 }
+
+
+
+
 
 
 export const OrdenesTable = ({ ordenes, nombreTecnico, onVerImagenes, onCambiarPago }: Props) => {   // nombreTecnico = nombreDe de useTecnicos (lo pasa OrdenesPage)
@@ -66,15 +77,16 @@ export const OrdenesTable = ({ ordenes, nombreTecnico, onVerImagenes, onCambiarP
     const todasLasColumnas : ColumnaConRol[] = [
         //prop => propiedad de la columna, name => nombre de la columna,size: tamaño de la columna.
         { prop: 'ordenTrabajoId', name: 'Orden_ID', size: 120, readonly:true ,roles:['ADMIN','ALMACEN']},
-        { prop: 'sot', name: 'SOT', size: 120 },
+        { prop: 'sot', name: 'SOT', size: 120 , pin:'colPinStart'},
         { prop: 'docTecnico', name: 'Doc. técnico', size: 140},
         { prop: 'tecnico', name: 'Técnico', size: 240, readonly: true },   // NUEVO: lee el campo 'tecnico' armado en filas; readonly porque es un dato calculado, no editable
         { prop: 'trabajoRealizado', name: 'Trabajo realizado', size: 320 },
         { prop: 'estadoCampo', name: 'Estado Campo', size: 140,readonly:true, cellTemplate: (h,props) => h('span', { class: `${BASE} ${COLOR_ESTADO[props.model.estado] ?? 'bg-gray-400'}` },props.model.estado)},
         { prop: 'cantArchivos', name: 'Archivos', size: 140 , cellTemplate: (h, props) => h('button', {class: 'inline-flex items-center gap-1.5 text-gray-600 hover:text-red-600 disabled:opacity-40',
             disabled: props.model.cantArchivos === 0,
-        onClick: () => onVerImagenes?.(props.model as OrdenTrabajo),
-        }, `🖼 ${props.model.cantArchivos}`) },
+            onClick: () => onVerImagenes?.(props.model as OrdenTrabajo),
+            innerHTML: ICONO_IMAGEN
+        }, props.model.cantArchivos)},
         { prop: 'validacion', name: 'Validacion', size:140, cellTemplate: (h,props)=> h('span',{ class: `${BASE} ${COLOR_VALIDACION_FOTOS[props.model.validacion] ?? 'bg-gray-400'}`},props.model.validacion),readonly:true},
         // Solo almacén: marca si la SOT procede a pago. Se guarda al instante (PATCH aprobar-sot).
         {
@@ -93,6 +105,23 @@ export const OrdenesTable = ({ ordenes, nombreTecnico, onVerImagenes, onCambiarP
                 
                 class: `${BASE} ${props.model.procedePago ? 'bg-green-400' : 'bg-red-400'}`},props.model.procedePago ? 'Procede pago' : 'No procede pago'),
         },
+        {prop: 'ordenTrabajoId', name:'Acciones', size: 120,readonly: true, cellTemplate: (h,props)=> h("div",{class: 'flex h-full items-center justify-center gap-1'},
+        [   h("button",{
+                type: 'button',
+                title: 'Editar',
+                class: 'rounded p-1 text-label hover:bg-hover',
+                innerHTML: ICONO_EDITAR,
+                onClick: () => "onEditar?.(props.model as OrdenTrabajo)",
+            }),
+            h("button",{
+                type: 'button',
+                title:'Eliminar',
+                class: 'rounded p-1 text-label hover:bg-hover',
+                innerHTML: ICONO_ELIMINAR,
+                onclick: () => console.log(""),
+            })
+        ]
+        )}
     ];
 
     // cada rol ve solo sus columnas (en el back, aprobar-sot también exige ADMIN o ALMACEN)

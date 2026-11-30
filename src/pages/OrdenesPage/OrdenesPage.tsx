@@ -127,7 +127,7 @@ export const OrdenesPage = () => {
             )}
 
             <DataTable
-                titulo="Listado de órdenes de trabajo"
+                titulo={rol=="TECNICO"? "Mis Ordenes de Trabajo":"Listado de órdenes de trabajo"}
                 cantidad={datos?.totalRegistros ?? 0}
                 acciones={
                     <>
